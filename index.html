@@ -6,179 +6,297 @@
 <title>Pomodoro Timer</title>
 <style>
 :root{
-  box-sizing:border-box;
-  padding-top:env(safe-area-inset-top,0px);
-  padding-bottom:env(safe-area-inset-bottom,0px);
   --bg:#f4f4f4; --surface:#ffffff; --ink:#161616; --muted:#6b6b6b; --line:#dcdcdc; --on:#ffffff;
   --focus:#161616; --short:#4a4a4a; --long:#767676; --task:#5c5c5c;
   --accent:var(--focus);
-  color-scheme:light;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);
+  --radius:12px;
+  color-scheme:light dark;
 }
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]){
+  :root{
     --bg:#121212; --surface:#1a1a1a; --ink:#ececec; --muted:#9a9a9a; --line:#2e2e2e; --on:#121212;
-    --focus:#f2f2f2; --short:#bdbdbd; --long:#8c8c8c; --task:#a5a5a5; color-scheme:dark;
+    --focus:#f2f2f2; --short:#bdbdbd; --long:#8c8c8c; --task:#a5a5a5; --shadow:none;
   }
 }
-:root[data-theme="dark"]{
-  --bg:#121212; --surface:#1a1a1a; --ink:#ececec; --muted:#9a9a9a; --line:#2e2e2e; --on:#121212;
-  --focus:#f2f2f2; --short:#bdbdbd; --long:#8c8c8c; --task:#a5a5a5; color-scheme:dark;
-}
-*,*::before,*::after{box-sizing:inherit}
+*,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{
-  margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
+  margin:0;min-height:100dvh;
+  display:flex;justify-content:center;align-items:flex-start;
+  padding:env(safe-area-inset-top,0px) max(16px,env(safe-area-inset-right,0px)) env(safe-area-inset-bottom,0px) max(16px,env(safe-area-inset-left,0px));
   background:var(--bg);color:var(--ink);
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  transition:background .3s;
+  font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  -webkit-tap-highlight-color:transparent;
+  transition:background-color .3s,color .3s;
 }
-main{width:min(480px,100%);min-width:0;padding:24px 20px 32px;text-align:center}
-.modes{display:inline-flex;gap:4px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+button,input,select,summary,label{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
+main{width:min(480px,100%);min-width:0;padding-block:16px 40px;text-align:center}
+@media (min-height:760px){body{align-items:center}}
+
+/* ---------- top bar ---------- */
+.top{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:18px}
+
+/* ---------- segmented controls ---------- */
+.modes{display:inline-flex;gap:2px;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:999px;box-shadow:var(--shadow);max-width:100%}
 .modes button{
-  font:inherit;font-size:.95rem;font-weight:400;color:var(--muted);background:none;border:0;
-  padding:8px 16px;border-radius:5px;cursor:pointer;
+  font:inherit;font-size:.9rem;font-weight:500;color:var(--muted);background:none;border:0;
+  padding:8px 14px;min-height:36px;border-radius:999px;cursor:pointer;white-space:nowrap;
+  transition:background-color .2s,color .2s;
 }
 .modes button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
-.plan{margin-bottom:14px}
-.plan button{font-size:.85rem;padding:6px 14px}
 .plan button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
-.dial{position:relative;width:min(320px,80vw);aspect-ratio:1;margin:28px auto 20px}
-.dial svg{width:100%;height:100%;transform:rotate(-90deg)}
-.track{fill:none;stroke:var(--line);stroke-width:1.5}
-.prog{fill:none;stroke:var(--accent);stroke-width:1.5;transition:stroke-dashoffset .4s linear,stroke .3s}
+.plan button{font-size:.85rem;padding:7px 14px}
+
+/* ---------- stage ---------- */
+.stage{display:grid;grid-template-areas:"modes" "dial" "controls" "progress";justify-items:center}
+.stage .modes{grid-area:modes}
+.dial{
+  grid-area:dial;position:relative;aspect-ratio:1;margin:26px auto 22px;
+  width:min(320px,78vw,48svh);container-type:inline-size;
+}
+.dial svg{width:100%;height:100%;transform:rotate(-90deg);overflow:visible}
+.track{fill:none;stroke:var(--line);stroke-width:2}
+.prog{fill:none;stroke:var(--accent);stroke-width:2.6;stroke-linecap:round;transition:stroke-dashoffset .35s linear,stroke .3s,opacity .2s}
 .readout{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
-.time{font-size:clamp(3.6rem,18vw,5.2rem);font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
-.label{margin-top:8px;font-size:1.05rem;color:var(--muted);padding:0 24px;text-align:center;line-height:1.3;overflow-wrap:anywhere}
-.controls{display:flex;gap:12px;justify-content:center;align-items:center}
+.time{
+  font-size:clamp(3.2rem,18vw,5.2rem);font-size:26cqi;
+  font-weight:250;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1;
+}
+.label{margin-top:10px;font-size:1rem;font-size:max(.85rem,5cqi);color:var(--muted);padding:0 14%;text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.done-flash .dial{animation:pulse 1.2s ease-out}
+@keyframes pulse{0%{transform:scale(1)}20%{transform:scale(1.03)}100%{transform:scale(1)}}
+
+.controls{grid-area:controls;display:flex;gap:10px;justify-content:center;align-items:center;width:100%}
+button.main,button.side{font:inherit;cursor:pointer;border-radius:999px;transition:transform .12s,background-color .2s,color .2s,box-shadow .2s}
 button.main{
-  font:inherit;font-size:1.05rem;font-weight:500;min-width:150px;padding:14px 28px;border-radius:8px;
-  border:0;background:var(--accent);color:var(--on);cursor:pointer;
+  font-size:1.05rem;font-weight:600;min-width:140px;min-height:54px;padding:0 30px;
+  border:0;background:var(--accent);color:var(--on);box-shadow:var(--shadow);
 }
 button.side{
-  font:inherit;font-size:.95rem;font-weight:400;padding:13px 18px;border-radius:8px;
-  border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer;
+  font-size:.95rem;font-weight:500;min-height:48px;padding:0 18px;display:inline-flex;align-items:center;gap:6px;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);
 }
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
-button:active{opacity:.8}
-.rounds{display:flex;gap:10px;justify-content:center;margin:28px 0 6px}
-.rounds i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--accent);display:block}
+button.side svg{width:16px;height:16px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2.5px solid var(--ink);outline-offset:3px}
+button:active:not(:disabled){transform:scale(.96)}
+@media (hover:hover){
+  .modes button:not([aria-pressed="true"]):hover{color:var(--ink)}
+  button.side:hover{border-color:var(--muted)}
+  button.main:hover{filter:brightness(1.12)}
+  .strip button:hover{border-width:1.5px}
+}
+
+@media (max-width:400px){
+  .controls{gap:8px}
+  button.main{min-width:120px;padding:0 24px}
+  button.side{padding:0 14px}
+}
+@media (max-width:350px){
+  button.side span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  button.side{width:48px;padding:0;justify-content:center}
+  .modes button{padding:8px 11px;font-size:.85rem}
+}
+.progress{grid-area:progress;width:100%}
+.rounds{display:flex;gap:10px;justify-content:center;margin:28px 0 8px}
+.rounds i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--accent);display:block;transition:background-color .3s}
 .rounds i.done{background:var(--accent)}
-.strip{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:26px 0 6px}
+.strip{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:24px 0 8px}
 .strip button{
-  font:inherit;font-size:.85rem;font-weight:400;color:var(--ink);background:var(--surface);
-  border:1px solid var(--c);border-radius:6px;padding:4px 10px;cursor:pointer;
+  font:inherit;font-size:.85rem;font-weight:500;color:var(--ink);background:var(--surface);
+  border:1px solid var(--c);border-radius:999px;padding:5px 12px;min-height:32px;cursor:pointer;
+  max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;transition:opacity .2s;
 }
-.strip button.past{opacity:.45}
+.strip button.past{opacity:.4}
 .strip button.cur{background:var(--c);color:var(--on)}
-.count{color:var(--muted);font-size:.95rem;margin:0}
-details{margin-top:20px;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:4px 16px;min-width:0}
-summary{cursor:pointer;font-weight:500;padding:12px 0}
-.grid{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;padding-bottom:14px}
-.grid label{color:var(--muted)}
+.count{color:var(--muted);font-size:.9rem;margin:0}
+.keys{color:var(--muted);font-size:.78rem;margin:10px 0 0;opacity:.8}
+.keys kbd{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 5px;background:var(--surface)}
+@media (hover:none){.keys{display:none}}
+
+/* ---------- panels ---------- */
+details{
+  margin-top:16px;text-align:left;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--radius);padding:0 16px;min-width:0;box-shadow:var(--shadow);
+}
+.panels{margin-top:26px}
+summary{
+  cursor:pointer;font-weight:600;padding:14px 0;list-style:none;display:flex;align-items:center;justify-content:space-between;
+  -webkit-user-select:none;user-select:none;
+}
+summary::-webkit-details-marker{display:none}
+summary::after{
+  content:"";width:8px;height:8px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);
+  transform:rotate(45deg) translateY(-3px);transition:transform .2s;margin-right:4px;
+}
+details[open] summary::after{transform:rotate(225deg) translateY(-1px)}
+.grid{display:grid;grid-template-columns:1fr auto;gap:10px 12px;align-items:center;padding-bottom:16px}
+.grid + .grid{border-top:1px solid var(--line);padding-top:14px}
+.grid > label{color:var(--muted)}
 input[type=number],input[type=text],select{
-  font:inherit;padding:8px 10px;border-radius:8px;border:1px solid var(--line);
+  font:inherit;font-size:16px;padding:8px 10px;min-height:40px;border-radius:10px;border:1px solid var(--line);
   background:var(--bg);color:var(--ink);
 }
-.grid input[type=number]{width:76px;text-align:right}
-.check{grid-column:1/-1;display:flex;gap:10px;align-items:center;color:var(--muted)}
-.row{display:grid;grid-template-columns:22px minmax(0,1fr) 64px auto;gap:8px;align-items:center;margin-bottom:8px}
-.row .n{color:var(--muted);font-size:.9rem;text-align:right}
+.grid input[type=number]{width:80px;text-align:right}
+
+/* switches */
+.check{grid-column:1/-1;display:flex;gap:12px;align-items:center;justify-content:space-between;color:var(--ink);cursor:pointer;min-height:36px}
+.check input{
+  -webkit-appearance:none;appearance:none;flex:none;margin:0;cursor:pointer;
+  width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;transition:background-color .2s;
+}
+.check input::before{
+  content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;
+  background:var(--muted);transition:transform .2s,background-color .2s;
+}
+.check input:checked{background:var(--ink)}
+.check input:checked::before{transform:translateX(18px);background:var(--bg)}
+
+/* sequence editor */
+.row{display:grid;grid-template-columns:22px minmax(0,1fr) 68px auto;gap:8px;align-items:center;margin-bottom:10px}
+.row .n{color:var(--muted);font-size:.9rem;text-align:right;font-variant-numeric:tabular-nums}
 .row input[type=number]{width:100%;text-align:right}
 .row .btns{display:flex;gap:4px}
 .ic{
-  font:inherit;width:32px;height:32px;border-radius:8px;border:1px solid var(--line);
+  font:inherit;width:36px;height:36px;border-radius:10px;border:1px solid var(--line);
   background:var(--bg);color:var(--ink);cursor:pointer;padding:0;
 }
-.ic:disabled{opacity:.35;cursor:default}
-.adds{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 10px}
-.adds button{
-  font:inherit;font-size:.9rem;font-weight:400;padding:8px 12px;border-radius:6px;
-  border:1px dashed var(--muted);background:none;color:var(--ink);cursor:pointer;
-}
-.note{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+.ic:disabled{opacity:.3;cursor:default}
 .row.new{grid-template-columns:22px minmax(0,1fr) auto}
 .row input[type=text]{width:100%}
-.ic.wide{width:auto;padding:0 10px;font-size:.85rem}
+.ic.wide{width:auto;padding:0 12px;font-size:.85rem}
 .row select{width:100%;min-width:0;text-overflow:ellipsis}
-.row .full{grid-column:2/-1;color:var(--muted);font-size:.85rem;text-align:left;line-height:1.3;overflow-wrap:anywhere;margin-top:-2px}
-.strip button{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.row .full{grid-column:2/-1;color:var(--muted);font-size:.85rem;text-align:left;line-height:1.3;overflow-wrap:anywhere;margin-top:-4px}
+@media (max-width:420px){
+  .row{grid-template-columns:22px 1fr auto;grid-template-areas:"n sel sel" ". min btns"}
+  .row .n{grid-area:n}.row select{grid-area:sel}.row input[type=number]{grid-area:min;width:80px}.row .btns{grid-area:btns}
+  .row{padding-bottom:10px;border-bottom:1px solid var(--line)}
+  .row.new{grid-template-areas:none;border:0}
+}
+.adds{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.adds button{
+  font:inherit;font-size:.9rem;font-weight:500;padding:8px 14px;min-height:38px;border-radius:999px;
+  border:1px dashed var(--muted);background:none;color:var(--ink);cursor:pointer;
+}
+.adds #seq-default{border-style:solid;border-color:var(--line);color:var(--muted)}
+.note{color:var(--muted);font-size:.9rem;margin:0 0 14px}
 .tasks{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 12px}
-.tasks span{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:6px;padding:2px 2px 2px 10px;font-size:.85rem}
+.tasks span{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:999px;padding:2px 2px 2px 12px;font-size:.85rem}
 .tasks span.lead{border:0;padding:2px 4px 2px 0;color:var(--muted)}
-.tasks button{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;padding:2px 6px}
-.tasks span.editing{flex-wrap:wrap;gap:4px;padding:2px;border-color:var(--muted)}
-.tasks input{width:150px;max-width:100%;padding:4px 8px}
+.tasks button{background:none;border:0;color:var(--muted);cursor:pointer;font:inherit;padding:6px 8px;min-height:32px}
+.tasks span.editing{flex-wrap:wrap;gap:4px;padding:4px;border-color:var(--muted);border-radius:12px}
+.tasks input{width:160px;max-width:100%;padding:4px 8px;min-height:34px}
 .tasks em{font-style:normal;color:var(--muted);font-size:.8rem;padding:0 4px}
 .tsearch{width:100%;margin:0 0 8px}
-@media (prefers-reduced-motion:reduce){.prog{transition:none}button:active{transform:none}}
+
+/* ---------- toast ---------- */
+.toast{
+  position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);
+  background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:.9rem;font-weight:500;
+  opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;max-width:calc(100% - 40px);z-index:10;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ---------- landscape phones: dial beside controls ---------- */
+@media (orientation:landscape) and (max-height:540px){
+  main{width:min(800px,100%);padding-top:10px}
+  .top{margin-bottom:6px}
+  .stage{grid-template-columns:auto 1fr;grid-template-areas:"dial modes" "dial controls" "dial progress";align-items:center;column-gap:32px}
+  .dial{width:min(300px,62svh);margin:0}
+  .rounds,.strip{margin-top:18px}
+  .panels{margin-top:16px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition:none!important;animation:none!important}
+}
 </style>
 </head>
 <body>
 <main>
-  <div class="modes plan" role="group" aria-label="Timer plan">
-    <button id="plan-classic" aria-pressed="true">Classic</button>
-    <button id="plan-custom" aria-pressed="false">Custom sequence</button>
-  </div>
-  <div class="modes" id="modes" role="group" aria-label="Timer mode">
-    <button data-mode="focus" aria-pressed="true">Focus</button>
-    <button data-mode="short" aria-pressed="false">Short break</button>
-    <button data-mode="long" aria-pressed="false">Long break</button>
-  </div>
-
-  <div class="dial">
-    <svg viewBox="0 0 100 100" aria-hidden="true">
-      <circle class="track" cx="50" cy="50" r="45"/>
-      <circle class="prog" id="prog" cx="50" cy="50" r="45"/>
-    </svg>
-    <div class="readout">
-      <div class="time" id="time" role="timer" aria-live="off">25:00</div>
-      <div class="label" id="label">Time to focus</div>
+  <header class="top">
+    <div class="modes plan" role="group" aria-label="Timer plan">
+      <button id="plan-classic" aria-pressed="true">Classic</button>
+      <button id="plan-custom" aria-pressed="false">Custom</button>
     </div>
-  </div>
+  </header>
 
-  <div class="controls">
-    <button class="side" id="reset">Reset</button>
-    <button class="main" id="toggle">Start</button>
-    <button class="side" id="skip">Skip</button>
-  </div>
+  <section class="stage">
+    <div class="modes" id="modes" role="group" aria-label="Timer mode">
+      <button data-mode="focus" aria-pressed="true">Focus</button>
+      <button data-mode="short" aria-pressed="false">Short break</button>
+      <button data-mode="long" aria-pressed="false">Long break</button>
+    </div>
 
-  <div class="rounds" id="rounds" aria-hidden="true"></div>
-  <div class="strip" id="strip" hidden></div>
-  <p class="count" id="count">0 focus sessions completed</p>
+    <div class="dial">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="45"/>
+        <circle class="prog" id="prog" cx="50" cy="50" r="45"/>
+      </svg>
+      <div class="readout">
+        <div class="time" id="time" role="timer" aria-live="off">25:00</div>
+        <div class="label" id="label">Time to focus</div>
+      </div>
+    </div>
 
-  <details id="seqbox" hidden open>
-    <summary>Your sequence</summary>
-    <p class="note" id="seqtotal"></p>
-    <div id="editor"></div>
-    <div class="adds">
-      <button id="add-focus">+ Focus step</button>
-      <button id="add-short">+ Short break</button>
-      <button id="add-long">+ Long break</button>
-      <button id="seq-default">Reset sequence</button>
+    <div class="controls">
+      <button class="side" id="reset" aria-label="Reset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
+        <span>Reset</span>
+      </button>
+      <button class="main" id="toggle">Start</button>
+      <button class="side" id="skip" aria-label="Skip">
+        <span>Skip</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5l9 7-9 7z"/><path d="M19 5v14"/></svg>
+      </button>
     </div>
-    <input type="text" class="tsearch" id="tasksearch" placeholder="Search your tasks" autocomplete="off" aria-label="Search your tasks" hidden>
-    <div class="tasks" id="tasks" hidden></div>
-    <div class="grid">
-      <label class="check"><input id="s-loop" type="checkbox" checked> Repeat the sequence when it ends</label>
-    </div>
-  </details>
 
-  <details>
-    <summary>Settings</summary>
-    <div class="grid" id="classicbox">
-      <label for="s-focus">Focus (minutes)</label><input id="s-focus" type="number" min="1" max="120" value="25">
-      <label for="s-short">Short break (minutes)</label><input id="s-short" type="number" min="1" max="60" value="5">
-      <label for="s-long">Long break (minutes)</label><input id="s-long" type="number" min="1" max="60" value="15">
-      <label for="s-every">Long break after (sessions)</label><input id="s-every" type="number" min="2" max="8" value="4">
+    <div class="progress">
+      <div class="rounds" id="rounds" aria-hidden="true"></div>
+      <div class="strip" id="strip" hidden></div>
+      <p class="count" id="count">0 focus sessions completed</p>
+      <p class="keys"><kbd>Space</kbd> start / pause &nbsp; <kbd>R</kbd> reset &nbsp; <kbd>S</kbd> skip</p>
     </div>
-    <div class="grid">
-      <label class="check"><input id="s-auto" type="checkbox"> Start the next step automatically</label>
-      <label class="check"><input id="s-sound" type="checkbox" checked> Play a chime when time is up</label>
-      <label class="check"><input id="s-awake" type="checkbox" checked> Keep the screen on while the timer runs</label>
-    </div>
-  </details>
+  </section>
+
+  <section class="panels">
+    <details id="seqbox" hidden open>
+      <summary>Your sequence</summary>
+      <p class="note" id="seqtotal"></p>
+      <div id="editor"></div>
+      <div class="adds">
+        <button id="add-focus">+ Focus</button>
+        <button id="add-short">+ Short break</button>
+        <button id="add-long">+ Long break</button>
+        <button id="seq-default">Reset sequence</button>
+      </div>
+      <input type="text" class="tsearch" id="tasksearch" placeholder="Search your tasks" autocomplete="off" aria-label="Search your tasks" hidden>
+      <div class="tasks" id="tasks" hidden></div>
+      <div class="grid">
+        <label class="check"><span>Repeat the sequence when it ends</span><input id="s-loop" type="checkbox" checked></label>
+      </div>
+    </details>
+
+    <details>
+      <summary>Settings</summary>
+      <div class="grid" id="classicbox">
+        <label for="s-focus">Focus (minutes)</label><input id="s-focus" type="number" inputmode="numeric" min="1" max="120" value="25">
+        <label for="s-short">Short break (minutes)</label><input id="s-short" type="number" inputmode="numeric" min="1" max="60" value="5">
+        <label for="s-long">Long break (minutes)</label><input id="s-long" type="number" inputmode="numeric" min="1" max="60" value="15">
+        <label for="s-every">Long break after (sessions)</label><input id="s-every" type="number" inputmode="numeric" min="2" max="8" value="4">
+      </div>
+      <div class="grid">
+        <label class="check"><span>Start the next step automatically</span><input id="s-auto" type="checkbox"></label>
+        <label class="check"><span>Play a chime when time is up</span><input id="s-sound" type="checkbox" checked></label>
+        <label class="check" id="vibrow"><span>Vibrate when time is up</span><input id="s-vibrate" type="checkbox" checked></label>
+        <label class="check" id="awakerow"><span>Keep the screen on while running</span><input id="s-awake" type="checkbox" checked></label>
+      </div>
+    </details>
+  </section>
 </main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 (function(){
@@ -190,7 +308,7 @@ input[type=number],input[type=text],select{
     time:$('time'), label:$('label'), toggle:$('toggle'), reset:$('reset'), skip:$('skip'),
     rounds:$('rounds'), strip:$('strip'), count:$('count'), modes:$('modes'),
     focus:$('s-focus'), short:$('s-short'), long:$('s-long'), every:$('s-every'),
-    auto:$('s-auto'), sound:$('s-sound'), loop:$('s-loop'),
+    auto:$('s-auto'), sound:$('s-sound'), loop:$('s-loop'), vibrate:$('s-vibrate'), awake:$('s-awake'),
     planClassic:$('plan-classic'), planCustom:$('plan-custom'),
     seqbox:$('seqbox'), editor:$('editor'), seqtotal:$('seqtotal'), classicbox:$('classicbox')
   };
@@ -210,7 +328,7 @@ input[type=number],input[type=text],select{
     ];
   }
 
-  var cfg = { focus:25, short:5, long:15, every:4, auto:false, sound:true, custom:false, loop:true, keepAwake:true };
+  var cfg = { focus:25, short:5, long:15, every:4, auto:false, sound:true, vibrate:true, custom:false, loop:true, keepAwake:true };
   var seq = defaultSeq();
   try {
     var saved = JSON.parse(localStorage.getItem('pomodoro-settings') || 'null');
@@ -243,6 +361,15 @@ input[type=number],input[type=text],select{
       }));
     } catch (e) {}
   }
+
+  /* ---------- toast ---------- */
+  var toastEl = $('toast'), toastT = null;
+  function toast(msg){
+    toastEl.textContent = msg; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove('show'); }, 3200);
+  }
+
+  /* ---------- screen wake lock ---------- */
   var wake = null;
   function acquireLock(){
     if (!cfg.keepAwake || wake || !('wakeLock' in navigator)) return;
@@ -268,7 +395,9 @@ input[type=number],input[type=text],select{
     els.label.textContent = label;
     els.toggle.textContent = state.running ? 'Pause'
       : (state.finished ? 'Restart' : (state.remaining < total() ? 'Resume' : 'Start'));
-    prog.style.strokeDashoffset = C * (1 - state.remaining / total());
+    var frac = state.remaining / total();
+    prog.style.strokeDashoffset = C * (1 - frac);
+    prog.style.opacity = frac > 0.001 ? 1 : 0;
     document.documentElement.style.setProperty('--accent', colorOf(state.mode));
     document.title = (state.running ? t + ' · ' : '') + (cfg.custom ? nameOf(state.mode) : LABELS[state.mode]);
     modeBtns.forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.mode === state.mode); });
@@ -338,9 +467,9 @@ input[type=number],input[type=text],select{
 
   function finish(silent){
     var auto = cfg.auto && !silent;
+    var ended = nameOf(state.mode);
     stop();
     state.remaining = 0;
-    if (cfg.sound && !silent) chime();
     if (state.mode === 'focus') state.done++;
     if (cfg.custom) {
       var nx = state.idx + 1;
@@ -348,24 +477,37 @@ input[type=number],input[type=text],select{
         if (cfg.loop) { setStep(0, auto); }
         else { state.finished = true; render(); saveState(); }
       } else { setStep(nx, auto); }
-      return;
+    } else {
+      var next = state.mode !== 'focus' ? 'focus' : (state.done % cfg.every === 0 ? 'long' : 'short');
+      setMode(next, auto);
     }
-    var next = state.mode !== 'focus' ? 'focus' : (state.done % cfg.every === 0 ? 'long' : 'short');
-    setMode(next, auto);
+    if (!silent) alertDone(ended);
   }
 
-  function skip(){
-    if (cfg.custom) { setStep((state.idx + 1) % seq.length); return; }
-    if (state.mode === 'focus') setMode(((state.done + 1) % cfg.every === 0) ? 'long' : 'short');
-    else setMode('focus');
+  function alertDone(ended){
+    var nextMsg = state.finished ? 'Sequence complete.' : 'Up next: ' + nameOf(state.mode) + (state.running ? ' (started)' : '') + '.';
+    if (cfg.sound) chime();
+    if (cfg.vibrate && navigator.vibrate) { try { navigator.vibrate([200, 100, 200]); } catch (e) {} }
+    toast(ended + ' done. ' + nextMsg);
+    document.body.classList.remove('done-flash'); void document.body.offsetWidth; document.body.classList.add('done-flash');
   }
 
+  /* ---------- sound ---------- */
   var actx = null;
+  function unlockAudio(){
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource();
+      s.buffer = b; s.connect(actx.destination); s.start(0);
+    } catch (e) {}
+  }
   function chime(){
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
       [660, 880, 1100].forEach(function(f, i){
-        var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.22;
+        var o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + 0.05 + i * 0.22;
         o.type = 'sine'; o.frequency.value = f;
         g.gain.setValueAtTime(0.0001, t0);
         g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.02);
@@ -375,6 +517,8 @@ input[type=number],input[type=text],select{
       });
     } catch (e) {}
   }
+  document.addEventListener('pointerdown', unlockAudio, { once:true });
+  document.addEventListener('keydown', unlockAudio, { once:true });
 
   /* ---------- sequence editor ---------- */
   function renderEditor(){
@@ -387,12 +531,12 @@ input[type=number],input[type=text],select{
       if (tasks.length) opts += '<optgroup label="Your tasks">' + tasks.map(function(t){ return '<option value="' + t.id + '"' + (t.id === s.type ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</optgroup>';
       opts += '<option value="__new__">+ New task…</option>';
       if (i === creating) {
-        h += '<div class="row new" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><input type="text" id="newtask" maxlength="30" placeholder="Task name" aria-label="New task name"><span class="btns"><button class="ic wide" data-a="savetask">Add</button><button class="ic wide" data-a="canceltask">Cancel</button></span></div>';
+        h += '<div class="row new" data-i="' + i + '"><span class="n">' + (i + 1) + '</span><input type="text" id="newtask" maxlength="30" placeholder="Task name" aria-label="New task name" enterkeyhint="done"><span class="btns"><button class="ic wide" data-a="savetask">Add</button><button class="ic wide" data-a="canceltask">Cancel</button></span></div>';
         return;
       }
       h += '<div class="row" data-i="' + i + '"><span class="n">' + (i + 1) + '</span>' +
         '<select data-f="type" aria-label="Step ' + (i + 1) + ' type">' + opts + '</select>' +
-        '<input type="number" data-f="min" min="1" max="180" value="' + s.min + '" aria-label="Step ' + (i + 1) + ' minutes">' +
+        '<input type="number" inputmode="numeric" data-f="min" min="1" max="180" value="' + s.min + '" aria-label="Step ' + (i + 1) + ' minutes">' +
         '<span class="btns">' +
         '<button class="ic" data-a="up" aria-label="Move step ' + (i + 1) + ' up"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
         '<button class="ic" data-a="down" aria-label="Move step ' + (i + 1) + ' down"' + (i === seq.length - 1 ? ' disabled' : '') + '>↓</button>' +
@@ -525,17 +669,29 @@ input[type=number],input[type=text],select{
   els.planCustom.addEventListener('click', function(){ setPlan(true); });
 
   /* ---------- controls & settings ---------- */
+  function resetCurrent(){ cfg.custom ? setStep(state.finished ? 0 : state.idx) : setMode(state.mode); }
   els.toggle.addEventListener('click', function(){
-    if (actx && actx.state === 'suspended') actx.resume();
+    unlockAudio();
     state.running ? pause() : start();
   });
-  els.reset.addEventListener('click', function(){ cfg.custom ? setStep(state.finished ? 0 : state.idx) : setMode(state.mode); });
+  els.reset.addEventListener('click', resetCurrent);
   els.skip.addEventListener('click', skip);
   modeBtns.forEach(function(b){ b.addEventListener('click', function(){ setMode(b.dataset.mode); }); });
 
+  function skip(){
+    if (cfg.custom) { setStep((state.idx + 1) % seq.length); return; }
+    if (state.mode === 'focus') setMode(((state.done + 1) % cfg.every === 0) ? 'long' : 'short');
+    else setMode('focus');
+  }
+
   document.addEventListener('keydown', function(e){
-    if (['INPUT','BUTTON','SELECT'].indexOf(e.target.tagName) > -1) return;
-    if (e.code === 'Space') { e.preventDefault(); els.toggle.click(); }
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (['INPUT','SELECT','TEXTAREA'].indexOf(e.target.tagName) > -1) return;
+    if (e.code === 'Space') {
+      if (e.target.tagName === 'BUTTON' || e.target.tagName === 'SUMMARY') return;
+      e.preventDefault(); els.toggle.click();
+    } else if (e.key === 'r' || e.key === 'R') resetCurrent();
+    else if (e.key === 's' || e.key === 'S') skip();
   });
   document.addEventListener('visibilitychange', function(){
     if (document.hidden) saveState();
@@ -548,10 +704,12 @@ input[type=number],input[type=text],select{
     cfg.short = clamp(els.short.value, 1, 60, 5);
     cfg.long  = clamp(els.long.value, 1, 60, 15);
     cfg.every = clamp(els.every.value, 2, 8, 4);
+    els.focus.value = cfg.focus; els.short.value = cfg.short; els.long.value = cfg.long; els.every.value = cfg.every;
     cfg.auto = els.auto.checked;
     cfg.sound = els.sound.checked;
+    cfg.vibrate = els.vibrate.checked;
     cfg.loop = els.loop.checked;
-    cfg.keepAwake = $('s-awake').checked;
+    cfg.keepAwake = els.awake.checked;
     if (!cfg.keepAwake) releaseLock(); else if (state.running) acquireLock();
     saveCfg();
     if (!state.running) state.remaining = total();
@@ -559,12 +717,17 @@ input[type=number],input[type=text],select{
     render();
     saveState();
   }
-  [els.focus, els.short, els.long, els.every, els.auto, els.sound, els.loop, $('s-awake')].forEach(function(el){
+  [els.focus, els.short, els.long, els.every, els.auto, els.sound, els.vibrate, els.loop, els.awake].forEach(function(el){
     el.addEventListener('change', readSettings);
   });
 
+  // Hide settings the current device can't do.
+  $('vibrow').hidden = !('vibrate' in navigator);
+  $('awakerow').hidden = !('wakeLock' in navigator);
+
   els.focus.value = cfg.focus; els.short.value = cfg.short; els.long.value = cfg.long;
-  els.every.value = cfg.every; els.auto.checked = cfg.auto; els.sound.checked = cfg.sound; els.loop.checked = cfg.loop; $('s-awake').checked = cfg.keepAwake;
+  els.every.value = cfg.every; els.auto.checked = cfg.auto; els.sound.checked = cfg.sound; els.loop.checked = cfg.loop;
+  els.vibrate.checked = cfg.vibrate; els.awake.checked = cfg.keepAwake;
 
   state.mode = cfg.custom ? seq[0].type : 'focus';
   state.remaining = total();
@@ -595,6 +758,7 @@ input[type=number],input[type=text],select{
   renderEditor();
   renderTasks();
   render();
+
 })();
 </script>
 </body>
