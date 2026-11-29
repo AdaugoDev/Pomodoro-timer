@@ -13,8 +13,16 @@ A simple, minimalist, greyscale Pomodoro timer that runs in your browser.
 
 Your settings, tasks and progress are saved only in your own browser. Nothing is sent anywhere.
 
-## Use it
-Open `index.html` in a browser, or visit the published page once GitHub Pages is switched on.
+## Open it
+Just visit **https://adaugodev.github.io/pomodoro-timer/** in any browser. Nothing to install.
+
+On a phone or tablet, open that address in Chrome, tap the three-dot menu and choose **Add to Home screen** to get an icon you can tap like an app.
+
+## Download it
+To keep your own copy that works without internet:
+1. On this page, press the green **Code** button, then **Download ZIP**.
+2. Unzip the file.
+3. Double-click `index.html`. It opens in your browser as a working timer.
 
 ## Notes
 - No frameworks, no build step, no third-party scripts. It is a single HTML file.
